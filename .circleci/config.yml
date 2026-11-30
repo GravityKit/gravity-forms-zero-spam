@@ -6,6 +6,7 @@ anchors:
 
   default_job_config: &default_job_config
     working_directory: /home/circleci/plugin
+    resource_class: medium.gen3
     machine:
       image: ubuntu-2604:current
 
