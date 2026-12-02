@@ -558,3 +558,580 @@ test.describe('Zero Spam — email rejection rules', () => {
         ).toBeVisible();
     });
 });
+
+test.describe('Zero Spam — email rules inside a Repeater', () => {
+    let formId;
+    let pageId;
+    let pageUrl;
+    let testId;
+
+    let extraPageIds;
+
+    // Field 2 is a top-level Email field; field 5 is an Email field in the
+    // Repeater (field 4). The first Repeater row renders as input_5[0].
+    const ROW_EMAIL_INPUT = 'input[name="input_5[0]"]';
+
+    // Every row of the Repeater's Email field, in the order the rows show.
+    const ROW_EMAIL_INPUTS = 'input[name^="input_5["]';
+
+    // Field 6 shows field 4 only when "yes" is picked.
+    const SHOW_REPEATER_RADIO = {
+        id: 6,
+        type: 'radio',
+        label: 'Add a team?',
+        choices: [
+            { text: 'Yes', value: 'yes' },
+            { text: 'No', value: 'no' },
+        ],
+    };
+    const SHOW_WHEN_YES = {
+        actionType: 'show',
+        logicType: 'all',
+        rules: [{ fieldId: '6', operator: 'is', value: 'yes' }],
+    };
+
+    /**
+     * Notes added by Zero Spam with the given sub_type ('warning' for flag
+     * rules, 'info' for log rules).
+     */
+    async function getZeroSpamNotes(request, entryId, subType) {
+        const notes = await helpers.getEntryNotes(request, entryId);
+
+        return notes.filter(
+            (note) => note.note_type === 'gf-zero-spam' && note.sub_type === subType
+        );
+    }
+
+    function findEntry(entries, email) {
+        return entries.filter((entry) => JSON.stringify(entry).includes(email));
+    }
+
+    /**
+     * Fill the Repeater's Email field in each row, adding rows as needed.
+     */
+    async function fillRepeaterRows(page, emails) {
+        const inputs = page.locator(`#gform_${formId} ${ROW_EMAIL_INPUTS}`);
+
+        for (const [index, email] of emails.entries()) {
+            if (index > 0) {
+                await page
+                    .locator(`#gform_${formId} .gfield_repeater_id_4 .add_repeater_item`)
+                    .last()
+                    .click();
+                await expect(inputs).toHaveCount(index + 1);
+            }
+
+            await inputs.nth(index).fill(email);
+        }
+    }
+
+    test.beforeEach(async ({ request }) => {
+        extraPageIds = [];
+        testId = helpers.generateTestId();
+        const data = await helpers.api.setup({
+            test_id: testId,
+            form: {
+                title: 'A Repeater Form',
+                fields: [{ id: 2, type: 'email', label: 'Email' }],
+            },
+            entries: [],
+            skip_view: true,
+        });
+
+        if (data.error) {
+            throw new Error(`Form creation failed: ${data.error}`);
+        }
+
+        formId = data.form_id;
+
+        await helpers.setFormFields(request, formId, [
+            { id: 2, type: 'email', label: 'Email' },
+            {
+                id: 4,
+                type: 'repeater',
+                label: 'Team',
+                fields: [{ id: 5, type: 'email', label: 'Owner email' }],
+            },
+        ]);
+        await helpers.setFormZeroSpam(request, formId, true);
+
+        const created = await helpers.createPage(request, {
+            title: `ZS Repeater Email ${testId}`,
+            content: `[gravityform id="${formId}" title="false" description="false" ajax="false"]`,
+            slug: `zs-repeater-email-${testId}`,
+        });
+        pageId = created.page_id;
+        pageUrl = created.permalink;
+    });
+
+    test.afterEach(async ({ request }) => {
+        await helpers.cleanup(testId);
+        const pageIds = [pageId, ...extraPageIds].filter(Boolean);
+        if (pageIds.length) {
+            await helpers.cleanupPages(request, pageIds);
+        }
+
+        await helpers.setEmailRules(request, {
+            enabled: false,
+            rules: [],
+            message: '',
+        });
+    });
+
+    test('a flag rule marks a submission as spam when a Repeater row matches', async ({
+        page,
+        request,
+    }) => {
+        const rowEmail = `row+${testId}@flagged.test`;
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`).fill(rowEmail);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), rowEmail);
+        expect(flagged, 'a flagged Repeater row must mark the entry as spam').toHaveLength(1);
+
+        const notes = await getZeroSpamNotes(request, flagged[0].id, 'warning');
+        expect(notes.map((note) => note.value)).toContainEqual(
+            expect.stringContaining(`"${rowEmail}" on field #5 in row 1 of Repeater field #4.`)
+        );
+    });
+
+    test('a log rule notes both a top-level and a Repeater row match', async ({
+        page,
+        request,
+    }) => {
+        const topEmail = `top+${testId}@logged.test`;
+        const rowEmail = `row+${testId}@logged.test`;
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'logged.test', action: 'log', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} input[name="input_2"]`).fill(topEmail);
+        await page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`).fill(rowEmail);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const active = findEntry(await helpers.getEntries(request, formId, 'active'), rowEmail);
+        expect(active, 'a log rule must not change the entry status').toHaveLength(1);
+
+        const notes = (await getZeroSpamNotes(request, active[0].id, 'info')).map(
+            (note) => note.value
+        );
+        expect(notes).toContainEqual(expect.stringContaining(`"${topEmail}" on field #2.`));
+        expect(notes).toContainEqual(
+            expect.stringContaining(`"${rowEmail}" on field #5 in row 1 of Repeater field #4.`)
+        );
+    });
+    test('a log match in row 1 and a flag match in row 2 each get a note naming their row', async ({
+        page,
+        request,
+    }) => {
+        const loggedEmail = `first+${testId}@logged.test`;
+        const flaggedEmail = `second+${testId}@flagged.test`;
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [
+                { type: 'domain', value: 'logged.test', action: 'log', enabled: true },
+                { type: 'domain', value: 'flagged.test', action: 'flag', enabled: true },
+            ],
+        });
+
+        await page.goto(pageUrl);
+        await fillRepeaterRows(page, [loggedEmail, flaggedEmail]);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), flaggedEmail);
+        expect(flagged, 'a flag match in row 2 must mark the entry as spam').toHaveLength(1);
+
+        const warnings = (await getZeroSpamNotes(request, flagged[0].id, 'warning')).map(
+            (note) => note.value
+        );
+        expect(warnings).toEqual([
+            expect.stringContaining(`"${flaggedEmail}" on field #5 in row 2 of Repeater field #4.`),
+        ]);
+
+        const infos = (await getZeroSpamNotes(request, flagged[0].id, 'info')).map(
+            (note) => note.value
+        );
+        expect(infos).toEqual([
+            expect.stringContaining(`"${loggedEmail}" on field #5 in row 1 of Repeater field #4.`),
+        ]);
+    });
+
+    test('a note names every Repeater level for a nested Repeater', async ({
+        page,
+        request,
+    }) => {
+        const rowEmail = `nested+${testId}@flagged.test`;
+
+        await helpers.setFormFields(request, formId, [
+            { id: 2, type: 'email', label: 'Email' },
+            {
+                id: 4,
+                type: 'repeater',
+                label: 'Teams',
+                fields: [
+                    {
+                        id: 8,
+                        type: 'repeater',
+                        label: 'Members',
+                        fields: [{ id: 9, type: 'email', label: 'Member email' }],
+                    },
+                ],
+            },
+        ]);
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} input[name="input_9[0][0]"]`).fill(rowEmail);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), rowEmail);
+        expect(flagged, 'a flagged nested Repeater row must mark the entry as spam').toHaveLength(1);
+
+        const notes = await getZeroSpamNotes(request, flagged[0].id, 'warning');
+        expect(notes.map((note) => note.value)).toContainEqual(
+            expect.stringContaining(
+                `"${rowEmail}" on field #9 in row 1 of Repeater field #8 in row 1 of Repeater field #4.`
+            )
+        );
+    });
+
+    test('a flag rule marks a Repeater row as spam when the form submits with AJAX', async ({
+        page,
+        request,
+    }) => {
+        const rowEmail = `ajax+${testId}@flagged.test`;
+
+        const ajaxPage = await helpers.createPage(request, {
+            title: `ZS Repeater Email AJAX ${testId}`,
+            content: `[gravityform id="${formId}" title="false" description="false" ajax="true"]`,
+            slug: `zs-repeater-email-ajax-${testId}`,
+        });
+        extraPageIds.push(ajaxPage.page_id);
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(ajaxPage.permalink);
+        await page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`).fill(rowEmail);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), rowEmail);
+        expect(flagged, 'a flagged Repeater row must mark an AJAX entry as spam').toHaveLength(1);
+
+        const notes = await getZeroSpamNotes(request, flagged[0].id, 'warning');
+        expect(notes.map((note) => note.value)).toContainEqual(
+            expect.stringContaining(`"${rowEmail}" on field #5 in row 1 of Repeater field #4.`)
+        );
+    });
+
+    test('a Repeater hidden by conditional logic is not checked', async ({ page, request }) => {
+        // With animation on, hiding a Repeater leaves its rows filled and enabled,
+        // so they are posted. Gravity Forms then saves none of them.
+        await helpers.setFormFields(
+            request,
+            formId,
+            [
+                SHOW_REPEATER_RADIO,
+                { id: 2, type: 'email', label: 'Email' },
+                {
+                    id: 4,
+                    type: 'repeater',
+                    label: 'Team',
+                    conditionalLogic: SHOW_WHEN_YES,
+                    fields: [{ id: 5, type: 'email', label: 'Owner email' }],
+                },
+            ],
+            { enableAnimation: true }
+        );
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} input[name="input_6"][value="yes"]`).check();
+        await page
+            .locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`)
+            .fill(`hidden+${testId}@flagged.test`);
+        await page.locator(`#gform_${formId} input[name="input_6"][value="no"]`).check();
+        await expect(page.locator(`#field_${formId}_4`)).toBeHidden();
+        await expect(
+            page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`),
+            'the hidden row must still post, or this test checks nothing'
+        ).toBeEnabled();
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        expect(
+            await helpers.getEntries(request, formId, 'spam'),
+            'a hidden Repeater must not mark the entry as spam'
+        ).toHaveLength(0);
+
+        const active = await helpers.getEntries(request, formId, 'active');
+        expect(active).toHaveLength(1);
+
+        const notes = (await helpers.getEntryNotes(request, active[0].id)).filter(
+            (note) => note.note_type === 'gf-zero-spam'
+        );
+        expect(notes, 'a hidden Repeater must not get a rule-match note').toHaveLength(0);
+    });
+
+    test('a top-level Email field hidden by conditional logic is not checked', async ({
+        page,
+        request,
+    }) => {
+        // On hide, Gravity Forms resets the field to its default value and, with
+        // animation on, leaves it enabled, so the default value is posted.
+        await helpers.setFormFields(
+            request,
+            formId,
+            [
+                SHOW_REPEATER_RADIO,
+                {
+                    id: 2,
+                    type: 'email',
+                    label: 'Email',
+                    defaultValue: `default+${testId}@flagged.test`,
+                    conditionalLogic: SHOW_WHEN_YES,
+                },
+            ],
+            { enableAnimation: true }
+        );
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} input[name="input_6"][value="yes"]`).check();
+        await page.locator(`#gform_${formId} input[name="input_6"][value="no"]`).check();
+        await expect(page.locator(`#field_${formId}_2`)).toBeHidden();
+        await expect(
+            page.locator(`#gform_${formId} input[name="input_2"]`),
+            'the hidden field must still post, or this test checks nothing'
+        ).toBeEnabled();
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        expect(
+            await helpers.getEntries(request, formId, 'spam'),
+            'a hidden Email field must not mark the entry as spam'
+        ).toHaveLength(0);
+
+        const active = await helpers.getEntries(request, formId, 'active');
+        expect(active).toHaveLength(1);
+
+        const notes = (await helpers.getEntryNotes(request, active[0].id)).filter(
+            (note) => note.note_type === 'gf-zero-spam'
+        );
+        expect(notes, 'a hidden Email field must not get a rule-match note').toHaveLength(0);
+    });
+
+    test('Repeater row notes stop at 20, keep the flag note, and count the rest', async ({
+        page,
+        request,
+    }) => {
+        // Rows 1 to 21 match a log rule and row 22 a flag rule: 22 row matches.
+        const emails = Array.from(
+            { length: 21 },
+            (_, index) => `row${index + 1}+${testId}@logged.test`
+        );
+        const flaggedEmail = `row22+${testId}@flagged.test`;
+        emails.push(flaggedEmail);
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [
+                { type: 'domain', value: 'logged.test', action: 'log', enabled: true },
+                { type: 'domain', value: 'flagged.test', action: 'flag', enabled: true },
+            ],
+        });
+
+        await page.goto(pageUrl);
+        await fillRepeaterRows(page, emails);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), flaggedEmail);
+        expect(flagged, 'a flag match past the note limit must still mark the entry as spam').toHaveLength(1);
+
+        const warnings = (await getZeroSpamNotes(request, flagged[0].id, 'warning')).map(
+            (note) => note.value
+        );
+        expect(warnings, 'the flag note must not be the one left out').toEqual([
+            expect.stringContaining(`"${flaggedEmail}" on field #5 in row 22 of Repeater field #4.`),
+        ]);
+
+        const infos = (await getZeroSpamNotes(request, flagged[0].id, 'info')).map(
+            (note) => note.value
+        );
+        const rowNotes = infos.filter((note) => note.includes('of Repeater field #4.'));
+        const closingNotes = infos.filter((note) => note.includes('more email address'));
+
+        expect(rowNotes, '19 log notes plus 1 flag note make the limit of 20').toHaveLength(19);
+        expect(closingNotes).toEqual([
+            expect.stringContaining('matched 2 more email addresses in Repeater rows'),
+        ]);
+    });
+
+    // Gravity Forms saves a Repeater row only when its key starts with a digit, so "1x" is row 1 and "-1" is dropped.
+    const postRowWithKey = async (page, key, email) => {
+        await page.evaluate(
+            ({ id, name, value }) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value;
+                document.getElementById(`gform_${id}`).appendChild(input);
+            },
+            { id: formId, name: `input_5[${key}]`, value: email }
+        );
+    };
+
+    test('a Repeater row whose key does not start with a digit is not checked', async ({ page, request }) => {
+        const cleanEmail = `clean+${testId}@gravitykit.test`;
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`).fill(cleanEmail);
+        await postRowWithKey(page, 'foo', `dropped+${testId}@flagged.test`);
+        await postRowWithKey(page, '-1', `minus+${testId}@flagged.test`);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        expect(
+            await helpers.getEntries(request, formId, 'spam'),
+            'a row Gravity Forms does not save must not mark the entry as spam'
+        ).toHaveLength(0);
+        expect(findEntry(await helpers.getEntries(request, formId, 'active'), cleanEmail)).toHaveLength(1);
+    });
+
+    test('a Repeater row whose key starts with a digit is checked', async ({ page, request }) => {
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} ${ROW_EMAIL_INPUT}`).fill(`clean+${testId}@gravitykit.test`);
+        await postRowWithKey(page, '1x', `kept+${testId}@flagged.test`);
+        await page.locator(`#gform_submit_button_${formId}`).click();
+
+        await expect(
+            page.locator(`#gform_confirmation_wrapper_${formId}`)
+        ).toContainText('Thanks for contacting us!');
+
+        expect(
+            findEntry(await helpers.getEntries(request, formId, 'spam'), `kept+${testId}@flagged.test`),
+            'a row Gravity Forms saves must be checked'
+        ).toHaveLength(1);
+    });
+
+    test('an Email field set to copy another field is checked against the copied value', async ({
+        page,
+        request,
+    }) => {
+        // Gravity Forms saves field 2 from field 7 while the copy option is on.
+        const copiedEmail = `copied+${testId}@flagged.test`;
+
+        await helpers.setFormFields(request, formId, [
+            { id: 7, type: 'text', label: 'Billing email' },
+            {
+                id: 2,
+                type: 'email',
+                label: 'Email',
+                enableCopyValuesOption: true,
+                copyValuesOptionField: 7,
+                copyValuesOptionLabel: 'Same as billing email',
+            },
+        ]);
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ type: 'domain', value: 'flagged.test', action: 'flag', enabled: true }],
+        });
+
+        await page.goto(pageUrl);
+        await page.locator(`#gform_${formId} input[name="input_7"]`).fill(copiedEmail);
+
+        // Post the form as a bot would, without Gravity Forms' script copying the value into field 2 first.
+        const status = await page.evaluate(async (id) => {
+            const form = document.getElementById(`gform_${id}`);
+            const data = new FormData(form);
+
+            data.set('input_2', '');
+            data.set('input_2_copy_values_activated', '1');
+
+            const response = await fetch(form.action || window.location.href, {
+                method: 'POST',
+                body: data,
+                credentials: 'same-origin',
+            });
+
+            return response.status;
+        }, formId);
+        expect(status).toBe(200);
+
+        // A direct post also misses Zero Spam's own key, so only the rule's note proves the rule matched.
+        const flagged = findEntry(await helpers.getEntries(request, formId, 'spam'), copiedEmail);
+        expect(flagged).toHaveLength(1);
+        expect(flagged[0]['2'], 'Gravity Forms must have saved the copied address').toBe(copiedEmail);
+
+        const notes = await getZeroSpamNotes(request, flagged[0].id, 'warning');
+        expect(
+            notes.map((note) => note.value),
+            'the copied address must be checked like a typed one'
+        ).toContainEqual(expect.stringContaining(`"${copiedEmail}" on field #2.`));
+    });
+});

@@ -132,6 +132,10 @@ No, it only protects Gravity Forms submissions. For comments and registrations w
 
 = develop =
 
+#### 🐛 Fixed
+* Email rejection rules set to "Flag as Spam" or "Log Only" did not check Email fields inside a Repeater, so an address they matched in a Repeater row was not marked as spam or noted on the entry.
+* Email rejection rules set to "Flag as Spam" or "Log Only" checked Email fields hidden by conditional logic, so an entry could be marked as spam for an address that was not saved with it.
+
 #### 🔧 Updated
 * The minimum required WordPress version is now 6.5 and the minimum PHP version is 7.4.
 
