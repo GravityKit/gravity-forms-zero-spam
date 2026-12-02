@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later
 msgid ""
 msgstr ""
-"Project-Id-Version: Gravity Forms Zero Spam 1.10.1\n"
+"Project-Id-Version: Gravity Forms Zero Spam 1.10.2\n"
 "Report-Msgid-Bugs-To: https://www.gravitykit.com/support\n"
 "Last-Translator: GravityKit <support@gravitykit.com>\n"
 "Language-Team: GravityKit <support@gravitykit.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-11T11:45:28-04:00\n"
+"POT-Creation-Date: 2026-12-02T17:59:44-05:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
@@ -258,7 +258,34 @@ msgstr ""
 msgid "Leave blank to use the global default message."
 msgstr ""
 
-#: includes/class-email-rejection.php:639
+#. translators: placeholders in [brackets] are replaced and must not be translated.
+#: includes/class-email-rejection.php:642
+msgid "field #[field_id]"
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5".
+#: includes/class-email-rejection.php:650
+msgid "[field] in row [row] of Repeater field #[repeater_id]"
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated.
+#: includes/class-email-rejection.php:721
+msgid "Email Rejection Rules matched [count] more email address in Repeater rows. Only the first [limit] matches in Repeater rows get their own note."
+msgid_plural "Email Rejection Rules matched [count] more email addresses in Repeater rows. Only the first [limit] matches in Repeater rows get their own note."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4".
+#: includes/class-email-rejection.php:783
+msgid "Email Rejection Rule matched: [type] \"[value]\" — entry flagged as spam for email \"[email]\" on [field]."
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4".
+#: includes/class-email-rejection.php:795
+msgid "Email Rejection Rule matched: [type] \"[value]\" ([action] action) for email \"[email]\" on [field]."
+msgstr ""
+
+#: includes/class-email-rejection.php:848
 msgid "The email address you entered is not allowed. Please use a different email address."
 msgstr ""
 
@@ -492,53 +519,53 @@ msgstr ""
 msgid "Once Monthly"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1075
+#: includes/class-gf-zero-spam-addon.php:1074
 msgid "spam entry"
 msgid_plural "spam entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-gf-zero-spam-addon.php:1162
+#: includes/class-gf-zero-spam-addon.php:1161
 msgid "How long a spam prevention token remains valid after a visitor loads your form. If form submissions are being incorrectly flagged as spam, try increasing this value. (Default: 7 days)"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1166
+#: includes/class-gf-zero-spam-addon.php:1165
 msgid "Expiration length"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1178
+#: includes/class-gf-zero-spam-addon.php:1177
 msgid "Expiration unit"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1186
+#: includes/class-gf-zero-spam-addon.php:1185
 msgid "hours"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1189
+#: includes/class-gf-zero-spam-addon.php:1188
 msgid "days"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1205
+#: includes/class-gf-zero-spam-addon.php:1204
 msgid "Short expiration times may cause false positives on sites with page caching."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1284
+#: includes/class-gf-zero-spam-addon.php:1283
 msgid "Please enter at least 1 day."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1285
+#: includes/class-gf-zero-spam-addon.php:1284
 msgid "Please enter at least 1 hour."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1291
+#: includes/class-gf-zero-spam-addon.php:1290
 msgid "Please select hours or days."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1296
+#: includes/class-gf-zero-spam-addon.php:1295
 msgid "The maximum expiration is 90 days."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1298
+#: includes/class-gf-zero-spam-addon.php:1297
 msgid "The maximum expiration is 2160 hours (90 days)."
 msgstr ""
 
