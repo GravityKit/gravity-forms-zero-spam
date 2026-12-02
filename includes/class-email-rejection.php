@@ -523,8 +523,15 @@ class GF_Zero_Spam_Email_Rejection {
 				continue;
 			}
 
+			// A field set to copy another field's value is saved from that field, as Gravity Forms does outside a Repeater.
+			$input_id = $field->id;
+
+			if ( ! $repeaters && $field->enableCopyValuesOption && rgpost( 'input_' . $field->id . '_copy_values_activated' ) ) {
+				$input_id = $field->copyValuesOptionField;
+			}
+
 			// A field inside a Repeater posts one value per row, nested once per Repeater level.
-			$posted_emails = self::get_posted_emails( rgpost( 'input_' . $field->id ), count( $repeaters ) );
+			$posted_emails = self::get_posted_emails( rgpost( 'input_' . $input_id ), count( $repeaters ) );
 
 			if ( empty( $posted_emails ) ) {
 				continue;
@@ -606,7 +613,12 @@ class GF_Zero_Spam_Email_Rejection {
 		$emails = [];
 		$row    = 0;
 
-		foreach ( $value as $row_value ) {
+		foreach ( $value as $key => $row_value ) {
+			// Gravity Forms saves a row only when its key starts with a digit.
+			if ( ! preg_match( '/^\d/', (string) $key ) ) {
+				continue;
+			}
+
 			++$row;
 
 			$emails = array_merge( $emails, self::get_posted_emails( $row_value, $depth - 1, array_merge( $rows, [ $row ] ) ) );
