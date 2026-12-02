@@ -479,14 +479,38 @@ class GF_Zero_Spam_Email_Rejection {
 	public function evaluate_flag_and_log_rules( $validation_result ) {
 		$form = $validation_result['form'];
 
-		foreach ( $form['fields'] as $field ) {
+		$this->evaluate_flag_and_log_rules_for_fields( $form['fields'], $form );
+
+		return $validation_result;
+	}
+
+	/**
+	 * Evaluates flag and log rules for the Email fields in a list of fields, including every row of a Repeater.
+	 *
+	 * @since TBD
+	 *
+	 * @param GF_Field[] $fields    The fields to check.
+	 * @param array      $form      The form object.
+	 * @param int[]      $repeaters IDs of the Repeaters holding these fields, outermost first.
+	 *
+	 * @return void
+	 */
+	private function evaluate_flag_and_log_rules_for_fields( $fields, $form, $repeaters = [] ) {
+		foreach ( $fields as $field ) {
+			if ( $field instanceof GF_Field_Repeater ) {
+				$this->evaluate_flag_and_log_rules_for_fields( (array) $field->fields, $form, array_merge( $repeaters, [ (int) $field->id ] ) );
+
+				continue;
+			}
+
 			if ( 'email' !== $field->type ) {
 				continue;
 			}
 
-			$email = rgpost( 'input_' . $field->id );
+			// A field inside a Repeater posts one value per row, nested once per Repeater level.
+			$posted_emails = self::get_posted_emails( rgpost( 'input_' . $field->id ), count( $repeaters ) );
 
-			if ( empty( $email ) ) {
+			if ( empty( $posted_emails ) ) {
 				continue;
 			}
 
@@ -500,28 +524,111 @@ class GF_Zero_Spam_Email_Rejection {
 				}
             );
 
-			$matched = self::evaluate( $email, $flag_log_rules );
+			foreach ( $posted_emails as $posted ) {
+				$matched = self::evaluate( $posted['email'], $flag_log_rules );
 
-			if ( ! $matched ) {
-				continue;
-			}
+				if ( ! $matched ) {
+					continue;
+				}
 
-			$match_info = [
-				'rule'  => $matched,
-				'email' => $email,
-				'field' => $field->id,
-			];
+				$rows = [];
 
-			if ( rgar( $matched, 'action' ) === 'flag' ) {
-				self::$flagged_entries[ $form['id'] ][] = $match_info;
-			}
+				foreach ( $posted['rows'] as $level => $row ) {
+					$rows[] = [
+						'repeater' => $repeaters[ $level ],
+						'row'      => $row,
+					];
+				}
 
-			if ( rgar( $matched, 'action' ) === 'log' ) {
-				self::$log_matches[ $form['id'] ][] = $match_info;
+				$match_info = [
+					'rule'  => $matched,
+					'email' => $posted['email'],
+					'field' => $field->id,
+					'rows'  => $rows,
+				];
+
+				if ( rgar( $matched, 'action' ) === 'flag' ) {
+					self::$flagged_entries[ $form['id'] ][] = $match_info;
+				}
+
+				if ( rgar( $matched, 'action' ) === 'log' ) {
+					self::$log_matches[ $form['id'] ][] = $match_info;
+				}
 			}
 		}
+	}
 
-		return $validation_result;
+	/**
+	 * Returns the email addresses in a posted field value, with the row numbers they were entered in.
+	 *
+	 * @since TBD
+	 *
+	 * @param mixed $value The posted value.
+	 * @param int   $depth How many Repeaters the field is inside.
+	 * @param int[] $rows  Row numbers (starting at 1) already walked, outermost first.
+	 *
+	 * @return array[] Each item has 'email' (string) and 'rows' (int[]).
+	 */
+	private static function get_posted_emails( $value, $depth, $rows = [] ) {
+		if ( 0 === $depth ) {
+			if ( ! is_string( $value ) || '' === trim( $value ) ) {
+				return [];
+			}
+
+			return [
+				[
+					'email' => $value,
+					'rows'  => $rows,
+				],
+			];
+		}
+
+		if ( ! is_array( $value ) ) {
+			return [];
+		}
+
+		$emails = [];
+		$row    = 0;
+
+		foreach ( $value as $row_value ) {
+			++$row;
+
+			$emails = array_merge( $emails, self::get_posted_emails( $row_value, $depth - 1, array_merge( $rows, [ $row ] ) ) );
+		}
+
+		return $emails;
+	}
+
+	/**
+	 * Describes where a matched email was entered, for the entry note.
+	 *
+	 * @since TBD
+	 *
+	 * @param array $match_info The match info from evaluate_flag_and_log_rules_for_fields().
+	 *
+	 * @return string Such as "field #3", or "field #5 in row 2 of Repeater field #4".
+	 */
+	private static function get_match_location( $match_info ) {
+		$location = strtr(
+			/* translators: placeholders in [brackets] are replaced and must not be translated. */
+			__( 'field #[field_id]', 'gravity-forms-zero-spam' ),
+			[ '[field_id]' => (int) $match_info['field'] ]
+		);
+
+		// The closest Repeater comes first: "field #7 in row 1 of Repeater field #6 in row 2 of Repeater field #5".
+		foreach ( array_reverse( (array) rgar( $match_info, 'rows' ) ) as $row ) {
+			$location = strtr(
+				/* translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5". */
+				__( '[field] in row [row] of Repeater field #[repeater_id]', 'gravity-forms-zero-spam' ),
+				[
+					'[field]'       => $location,
+					'[row]'         => (int) $row['row'],
+					'[repeater_id]' => (int) $row['repeater'],
+				]
+			);
+		}
+
+		return $location;
 	}
 
 	/**
@@ -565,13 +672,16 @@ class GF_Zero_Spam_Email_Rejection {
 		// Log matches.
 		if ( ! empty( self::$log_matches[ $form['id'] ] ) ) {
 			foreach ( self::$log_matches[ $form['id'] ] as $match ) {
-				$note = sprintf(
-					'Email Rejection Rule matched: %s "%s" (%s action) for email "%s" on field #%d.',
-					rgar( $match['rule'], 'type' ),
-					rgar( $match['rule'], 'value' ),
-					rgar( $match['rule'], 'action' ),
-					$match['email'],
-					$match['field']
+				$note = strtr(
+					/* translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4". */
+					__( 'Email Rejection Rule matched: [type] "[value]" ([action] action) for email "[email]" on [field].', 'gravity-forms-zero-spam' ),
+					[
+						'[type]'   => rgar( $match['rule'], 'type' ),
+						'[value]'  => rgar( $match['rule'], 'value' ),
+						'[action]' => rgar( $match['rule'], 'action' ),
+						'[email]'  => $match['email'],
+						'[field]'  => self::get_match_location( $match ),
+					]
 				);
 
 				GFAPI::add_note( $entry['id'], 0, 'Zero Spam', $note, 'gf-zero-spam', 'info' );
@@ -581,12 +691,15 @@ class GF_Zero_Spam_Email_Rejection {
 		// Also log flag matches.
 		if ( ! empty( self::$flagged_entries[ $form['id'] ] ) ) {
 			foreach ( self::$flagged_entries[ $form['id'] ] as $match ) {
-				$note = sprintf(
-					'Email Rejection Rule matched: %s "%s" — entry flagged as spam for email "%s" on field #%d.',
-					rgar( $match['rule'], 'type' ),
-					rgar( $match['rule'], 'value' ),
-					$match['email'],
-					$match['field']
+				$note = strtr(
+					/* translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4". */
+					__( 'Email Rejection Rule matched: [type] "[value]" — entry flagged as spam for email "[email]" on [field].', 'gravity-forms-zero-spam' ),
+					[
+						'[type]'  => rgar( $match['rule'], 'type' ),
+						'[value]' => rgar( $match['rule'], 'value' ),
+						'[email]' => $match['email'],
+						'[field]' => self::get_match_location( $match ),
+					]
 				);
 
 				GFAPI::add_note( $entry['id'], 0, 'Zero Spam', $note, 'gf-zero-spam', 'warning' );
