@@ -313,8 +313,8 @@ add_action(
 					]
                 );
 
-		// The fixture's form builder keeps only top-level field properties, so a
-		// Repeater's sub-fields are set here.
+		// The fixture's form builder keeps only top-level field properties and no
+		// form settings, so a Repeater's sub-fields and form settings are set here.
 		register_rest_route(
 			ZS_E2E_NAMESPACE,
 			'/form/(?P<form_id>\d+)/fields',
@@ -322,9 +322,13 @@ add_action(
 				'methods'             => 'POST',
 				'permission_callback' => $auth,
 				'args'                => [
-					'fields' => [
+					'fields'   => [
 						'type'     => 'array',
 						'required' => true,
+					],
+					'settings' => [
+						'type'    => 'object',
+						'default' => [],
 					],
 				],
 				'callback'            => static function ( WP_REST_Request $request ) {
@@ -339,6 +343,8 @@ add_action(
 						return new WP_Error( 'form_missing', 'Form not found', [ 'status' => 404 ] );
 					}
 
+					// Form-level settings, such as enableAnimation.
+					$form           = array_merge( $form, (array) $request->get_param( 'settings' ) );
 					$form['fields'] = (array) $request->get_param( 'fields' );
 
 					$result = GFAPI::update_form( $form );

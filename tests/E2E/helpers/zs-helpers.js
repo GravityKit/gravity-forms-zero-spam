@@ -56,9 +56,10 @@ async function setFormZeroSpam(request, formId, enabled) {
  * @param {import('@playwright/test').APIRequestContext} request
  * @param {number} formId
  * @param {object[]} fields - Gravity Forms field objects.
+ * @param {object} [settings] - Form settings to merge in, such as { enableAnimation: true }.
  */
-async function setFormFields(request, formId, fields) {
-    return callJson(request, 'POST', `/form/${formId}/fields`, { fields });
+async function setFormFields(request, formId, fields, settings = {}) {
+    return callJson(request, 'POST', `/form/${formId}/fields`, { fields, settings });
 }
 
 /**
