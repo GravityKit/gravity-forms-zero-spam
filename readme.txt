@@ -2,7 +2,7 @@
 Contributors: gravityview
 Tags: gravity forms, spam, captcha, honeypot, anti-spam
 Requires at least: 6.5
-Tested up to: 7.0.4
+Tested up to: 7.1.5
 Stable tag: 1.10.2
 Requires PHP: 7.4.0
 License: GPLv2 or later
