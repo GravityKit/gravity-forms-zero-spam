@@ -347,7 +347,9 @@ jobs:
       - restore_node_modules
       - run:
           name: Run E2E tests
+          # wp-env runs on the image's own Node; package.json engines says which it needs.
           command: |
+            echo "Node $(node --version), npm $(npm --version)"
             attempt=0
             max_attempts=3
             sleep_time=5

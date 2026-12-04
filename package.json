@@ -28,8 +28,8 @@
     "@gravitykit/e2e-fixtures": "^1.1.0",
     "@playwright/test": "1.56.1",
     "@types/node": "^20.14.14",
-    "@wordpress/e2e-test-utils-playwright": "^1.14.0",
-    "@wordpress/env": "^10.34.0",
+    "@wordpress/e2e-test-utils-playwright": "^3.4.0",
+    "@wordpress/env": "^12.3.0",
     "cssnano": "^7.0.6",
     "dotenv": "^16.4.5",
     "eslint": "^9.26.0",
@@ -39,7 +39,7 @@
     "grunt-wp-i18n": "^1.0.3",
     "husky": "^8.0.3",
     "lint-staged": "^15.2.0",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.34",
     "postcss-cli": "^11.0.0",
     "postcss-nesting": "^13.0.1",
     "postcss-simple-vars": "^7.0.1",
@@ -54,5 +54,13 @@
     "assets/**/*.{js,pcss}": [
       "biome lint"
     ]
+  },
+  "overrides": {
+    "ws": "^8.23.1",
+    "isomorphic-git": "^1.45.1",
+    "qs": "^6.17.1"
+  },
+  "engines": {
+    "node": ">=22.19"
   }
 }
