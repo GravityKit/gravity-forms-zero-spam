@@ -777,29 +777,33 @@ class GF_Zero_Spam_Email_Rejection {
 	 * @return string
 	 */
 	private static function get_match_note( $match_info ) {
+		// Notes print as HTML through nl2br(), and the email is whatever the visitor posted, so each value is quoted as text on one line.
+		// esc_html() would store quotes as entities and skip values that are already encoded.
+		$replacements = array_map(
+			static function ( $value ) {
+				return htmlspecialchars( preg_replace( '/[\r\n\t ]+/', ' ', $value ), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+			},
+			[
+				'[type]'   => (string) rgar( $match_info['rule'], 'type' ),
+				'[value]'  => (string) rgar( $match_info['rule'], 'value' ),
+				'[action]' => (string) rgar( $match_info['rule'], 'action' ),
+				'[email]'  => (string) $match_info['email'],
+				'[field]'  => self::get_match_location( $match_info ),
+			]
+		);
+
 		if ( rgar( $match_info['rule'], 'action' ) === 'flag' ) {
 			return strtr(
 				/* translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4". */
 				__( 'Email Rejection Rule matched: [type] "[value]" — entry flagged as spam for email "[email]" on [field].', 'gravity-forms-zero-spam' ),
-				[
-					'[type]'  => rgar( $match_info['rule'], 'type' ),
-					'[value]' => rgar( $match_info['rule'], 'value' ),
-					'[email]' => $match_info['email'],
-					'[field]' => self::get_match_location( $match_info ),
-				]
+				$replacements
 			);
 		}
 
 		return strtr(
 			/* translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4". */
 			__( 'Email Rejection Rule matched: [type] "[value]" ([action] action) for email "[email]" on [field].', 'gravity-forms-zero-spam' ),
-			[
-				'[type]'   => rgar( $match_info['rule'], 'type' ),
-				'[value]'  => rgar( $match_info['rule'], 'value' ),
-				'[action]' => rgar( $match_info['rule'], 'action' ),
-				'[email]'  => $match_info['email'],
-				'[field]'  => self::get_match_location( $match_info ),
-			]
+			$replacements
 		);
 	}
 

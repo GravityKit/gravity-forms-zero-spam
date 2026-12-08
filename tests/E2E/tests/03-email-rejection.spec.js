@@ -1135,3 +1135,150 @@ test.describe('Zero Spam — email rules inside a Repeater', () => {
         ).toContainEqual(expect.stringContaining(`"${copiedEmail}" on field #2.`));
     });
 });
+
+test.describe('Zero Spam — rule match notes', () => {
+    // Gravity Forms does not validate an Email field with Visibility set to Hidden, so it saves what was posted.
+    const POSTED_EMAIL = (domain) =>
+        `<b>BOLD</b> <a href="https://example.com/">LINK</a> <span class="zs-marker">MARKER</span> o'brien "q" a&amp;b x@${domain}`;
+
+    let formId;
+    let pageId;
+    let pageUrl;
+    let testId;
+
+    test.beforeEach(async ({ request }) => {
+        testId = helpers.generateTestId();
+        const data = await helpers.api.setup({
+            test_id: testId,
+            form: {
+                title: 'Rule Match Notes Form',
+                fields: [{ id: 1, type: 'text', label: 'First Name', isRequired: true }],
+            },
+            entries: [],
+            skip_view: true,
+        });
+
+        if (data.error) {
+            throw new Error(`Form creation failed: ${data.error}`);
+        }
+
+        formId = data.form_id;
+
+        // The fixture endpoint drops `visibility`, so the fields are saved here.
+        await helpers.setFormFields(request, formId, [
+            { id: 1, type: 'text', label: 'First Name', isRequired: true },
+            { id: 2, type: 'email', label: 'Email', visibility: 'hidden' },
+        ]);
+        await helpers.setFormZeroSpam(request, formId, true);
+
+        const created = await helpers.createPage(request, {
+            title: `ZS Rule Match Notes ${testId}`,
+            content: `[gravityform id="${formId}" title="false" description="false" ajax="false"]`,
+            slug: `zs-notes-${testId}`,
+        });
+        pageId = created.page_id;
+        pageUrl = created.permalink;
+    });
+
+    test.afterEach(async ({ request }) => {
+        await helpers.cleanup(testId);
+
+        const pageIds = [pageId].filter(Boolean);
+        if (pageIds.length) {
+            await helpers.cleanupPages(request, pageIds);
+        }
+
+        await helpers.setEmailRules(request, { enabled: false, rules: [], message: '' });
+    });
+
+    /**
+     * Submits the form as a signed-out visitor, with markup in the Hidden Email field.
+     */
+    async function submitAsVisitor(browser, email) {
+        const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+        const visitor = await context.newPage();
+
+        try {
+            await visitor.goto(pageUrl);
+            await visitor.locator(`#gform_${formId} input[name="input_1"]`).fill(`Visitor ${testId}`);
+            await visitor
+                .locator(`#gform_${formId} input[name="input_2"]`)
+                .evaluate((input, value) => {
+                    input.value = value;
+                }, email);
+            await visitor.locator(`#gform_submit_button_${formId}`).click();
+            await expect(visitor.locator(`#gform_confirmation_wrapper_${formId}`)).toContainText(
+                'Thanks for contacting us!'
+            );
+        } finally {
+            await context.close();
+        }
+    }
+
+    /**
+     * Opens the entry screen and returns the Zero Spam rule match note.
+     */
+    async function openRuleMatchNote(page, entryId) {
+        await page.goto(`/wp-admin/admin.php?page=gf_entries&view=entry&id=${formId}&lid=${entryId}`);
+
+        const note = page.locator('.note-content', { hasText: 'Email Rejection Rule matched' });
+        await expect(note).toHaveCount(1);
+
+        return note;
+    }
+
+    async function expectNoteQuotesEmailAsText(note, email) {
+        await expect(note).toContainText(`for email "${email}"`);
+        await expect(note.locator('b, a, span.zs-marker')).toHaveCount(0);
+    }
+
+    test('a log rule note shows the submitted email as text on the entry screen', async ({
+        page,
+        request,
+        browser,
+    }) => {
+        const email = POSTED_EMAIL('notes-log.test');
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ id: 'zs-notes-log', type: 'wildcard', value: '*@notes-log.test', action: 'log', enabled: true }],
+        });
+
+        await submitAsVisitor(browser, email);
+
+        const active = (await helpers.getEntries(request, formId, 'active')).filter((entry) => entry['2'] === email);
+        expect(active, 'Gravity Forms must save the Hidden field as posted').toHaveLength(1);
+
+        await expectNoteQuotesEmailAsText(await openRuleMatchNote(page, active[0].id), email);
+    });
+
+    test('a flag rule note shows the submitted email as text on the spam entry screen and in the print view', async ({
+        page,
+        request,
+        browser,
+    }) => {
+        const email = POSTED_EMAIL('notes-flag.test');
+
+        await helpers.setEmailRules(request, {
+            enabled: true,
+            rules: [{ id: 'zs-notes-flag', type: 'domain', value: 'notes-flag.test', action: 'flag', enabled: true }],
+        });
+
+        await submitAsVisitor(browser, email);
+
+        const spam = (await helpers.getEntries(request, formId, 'spam')).filter((entry) => entry['2'] === email);
+        expect(spam, 'the flag rule must mark the entry as spam').toHaveLength(1);
+
+        await expectNoteQuotesEmailAsText(await openRuleMatchNote(page, spam[0].id), email);
+
+        // The print view opens the print dialog on load.
+        await page.addInitScript(() => {
+            window.print = () => {};
+        });
+        await page.goto(`/?gf_page=print-entry&fid=${formId}&lid=${spam[0].id}&notes=1`);
+
+        const printedNote = page.locator('.note-content', { hasText: 'Email Rejection Rule matched' });
+        await expect(printedNote).toHaveCount(1);
+        await expectNoteQuotesEmailAsText(printedNote, email);
+    });
+});
