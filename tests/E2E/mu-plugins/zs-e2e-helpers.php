@@ -313,6 +313,51 @@ add_action(
 					]
                 );
 
+		// The fixture's form builder keeps only top-level field properties and no
+		// form settings, so a Repeater's sub-fields and form settings are set here.
+		register_rest_route(
+			ZS_E2E_NAMESPACE,
+			'/form/(?P<form_id>\d+)/fields',
+			[
+				'methods'             => 'POST',
+				'permission_callback' => $auth,
+				'args'                => [
+					'fields'   => [
+						'type'     => 'array',
+						'required' => true,
+					],
+					'settings' => [
+						'type'    => 'object',
+						'default' => [],
+					],
+				],
+				'callback'            => static function ( WP_REST_Request $request ) {
+					if ( ! class_exists( 'GFAPI' ) ) {
+						return new WP_Error( 'gf_missing', 'Gravity Forms not loaded', [ 'status' => 500 ] );
+					}
+
+					$form_id = (int) $request->get_param( 'form_id' );
+					$form    = GFAPI::get_form( $form_id );
+
+					if ( ! $form ) {
+						return new WP_Error( 'form_missing', 'Form not found', [ 'status' => 404 ] );
+					}
+
+					// Form-level settings, such as enableAnimation.
+					$form           = array_merge( $form, (array) $request->get_param( 'settings' ) );
+					$form['fields'] = (array) $request->get_param( 'fields' );
+
+					$result = GFAPI::update_form( $form );
+
+					if ( is_wp_error( $result ) ) {
+						return $result;
+					}
+
+					return rest_ensure_response( [ 'form_id' => $form_id ] );
+				},
+			]
+		);
+
 		register_rest_route(
 			ZS_E2E_NAMESPACE,
 			'/email-rules',

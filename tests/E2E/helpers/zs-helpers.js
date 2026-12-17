@@ -51,6 +51,18 @@ async function setFormZeroSpam(request, formId, enabled) {
 }
 
 /**
+ * Replace a form's fields, such as to add a Repeater with sub-fields.
+ *
+ * @param {import('@playwright/test').APIRequestContext} request
+ * @param {number} formId
+ * @param {object[]} fields - Gravity Forms field objects.
+ * @param {object} [settings] - Form settings to merge in, such as { enableAnimation: true }.
+ */
+async function setFormFields(request, formId, fields, settings = {}) {
+    return callJson(request, 'POST', `/form/${formId}/fields`, { fields, settings });
+}
+
+/**
  * Set a form's trash state.
  */
 async function setFormTrash(request, formId, trashed) {
@@ -413,6 +425,7 @@ module.exports = {
     TEST_TOKEN,
     resetZeroSpam,
     setFormZeroSpam,
+    setFormFields,
     setFormTrash,
     setGlobalDefault,
     setAiReview,

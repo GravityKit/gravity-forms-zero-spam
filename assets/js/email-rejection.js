@@ -50,16 +50,17 @@
 	 * @return {string} 'email', 'wildcard', or 'domain'.
 	 */
 	function detectType( value ) {
+		// Checked first, so *@example.com and @*.example.com are imported as patterns.
+		if ( value.includes( '*' ) ) {
+			return 'wildcard';
+		}
+
 		if ( value.startsWith( '@' ) && ! value.includes( ' ' ) ) {
 			return 'domain';
 		}
 
 		if ( value.includes( '@' ) ) {
 			return 'email';
-		}
-
-		if ( value.includes( '*' ) ) {
-			return 'wildcard';
 		}
 
 		return 'domain';
@@ -70,6 +71,8 @@
 	 *
 	 * Leading/trailing punctuation is stripped from list-style values, but taken
 	 * verbatim for regex, where a leading ".+" or trailing "." is meaningful.
+	 * A wildcard starting with "@" gets a "*" in front, since wildcards match
+	 * the whole address: "@*.example.com" becomes "*@*.example.com".
 	 *
 	 * @since 1.10.2
 	 *
@@ -81,7 +84,13 @@
 	function normalizeValue( type, value ) {
 		const trimmed = value.trim();
 
-		return type === 'regex' ? trimmed : trimmed.replace( /^[,;.]+|[,;.]+$/g, '' );
+		if ( type === 'regex' ) {
+			return trimmed;
+		}
+
+		const stripped = trimmed.replace( /^[,;.]+|[,;.]+$/g, '' );
+
+		return type === 'wildcard' && stripped.startsWith( '@' ) ? '*' + stripped : stripped;
 	}
 
 	/**
@@ -118,6 +127,11 @@
 
 		if ( type === 'domain' && ! /^[^\s@]+\.[^\s@]+$/.test( value ) ) {
 			return t.invalidDomain || 'Please enter a valid domain.';
+		}
+
+		// A wildcard needs one character besides "*", "@" and ".", or it matches every address.
+		if ( type === 'wildcard' && ! /^\S*[^\s*@.]\S*$/.test( value ) ) {
+			return t.invalidWildcard || 'Please enter a valid wildcard pattern.';
 		}
 
 		if ( type === 'regex' ) {
@@ -672,7 +686,7 @@
 			'+ ' + escHtml( t.importRules || 'Import Rules' ) +
 			'</button>' +
 			'<div class="gf-zero-spam-import-panel gf-zero-spam-hidden">' +
-			'<p class="description">' + escHtml( t.importDescription || 'Paste values, one per line. Auto-detected as Domain or Email type.' ) + '</p>' +
+			'<p class="description">' + escHtml( t.importDescription || 'Paste values, one per line or comma-separated. Auto-detected as Domain, Email or Wildcard type.' ) + '</p>' +
 			'<textarea rows="5" class="gf-zero-spam-input" data-role="import-text" aria-label="' + escHtml( t.importRules || 'Import Rules' ) + '" placeholder="spamdomain.com&#10;bad@site.com&#10;anotherdomain.org"></textarea>' +
 			'<div class="gf-zero-spam-import-footer">' +
 			'<label class="gf-zero-spam-import-action">' +
@@ -728,7 +742,7 @@
 			for ( let i = 0; i < lines.length; i++ ) {
 				const line = lines[ i ].replace( /^[,;.]+|[,;.]+$/g, '' );
 				const type = detectType( line );
-				let value = line.toLowerCase();
+				let value = normalizeValue( type, line ).toLowerCase();
 
 				// Strip leading @ from domain patterns (e.g., @example.com → example.com).
 				if ( type === 'domain' && value.startsWith( '@' ) ) {

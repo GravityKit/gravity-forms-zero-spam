@@ -135,6 +135,67 @@ test.describe('Zero Spam — rule management', () => {
         }
     });
 
+    test('HP-11b: bulk import saves wildcard lines as Wildcard rules that block their domains', async ({
+        page,
+        request,
+    }) => {
+        await page.goto(SETTINGS_URL);
+        await page.locator('button[data-import-toggle]').click();
+        await page
+            .locator('.gf-zero-spam-import textarea.gf-zero-spam-input')
+            .fill(['*@star.test', '@*.sub.test', 'prefix*@pre.test', 'whole.test', '*@*'].join('\n'));
+        await page.locator('.gf-zero-spam-import button[data-action="import"]').click();
+
+        // "*@*" would match every address, so it is skipped.
+        await expect(page.locator('[data-role="import-feedback"]')).toHaveText(
+            '4 rules imported. Skipped 1 invalid value.'
+        );
+
+        // A wildcard typed with Add Rule gets the same "*" in front of a leading "@".
+        const addRow = page.locator('.gf-zero-spam-add-row');
+        await addRow.locator('.gf-zero-spam-type-select').selectOption('wildcard');
+        await addRow.locator('[data-role="new-value"]').fill('@*.typed.test');
+        await addRow.locator('[data-action="add"]').click();
+
+        await page.locator(SAVE_BUTTON).click();
+        await expect(page.locator(SUCCESS_NOTICE)).toContainText('Settings updated.');
+
+        const stored = await helpers.getEmailRules(request);
+        const saved = stored.rules.map((rule) => `${rule.type}:${rule.value}`).sort();
+        expect(saved).toEqual([
+            'domain:whole.test',
+            'wildcard:*@*.sub.test',
+            'wildcard:*@*.typed.test',
+            'wildcard:*@star.test',
+            'wildcard:prefix*@pre.test',
+        ]);
+
+        const blocked = [
+            `someone+${testId}@star.test`,
+            `someone+${testId}@mail.sub.test`,
+            `prefixjoe+${testId}@pre.test`,
+            `someone+${testId}@mail.typed.test`,
+        ];
+
+        for (const email of blocked) {
+            await page.goto(pageUrl);
+            await fillAndSubmit(page, formId, { 1: 'Mallory', 2: email });
+            await expect(
+                page.locator(`#gform_${formId}_validation_container`),
+                `${email} must be refused`
+            ).toBeVisible();
+        }
+
+        await page.goto(pageUrl);
+        await fillAndSubmit(page, formId, { 1: 'Alice', 2: `joe+${testId}@pre.test` });
+        await expect(page.locator(`#gform_confirmation_wrapper_${formId}`)).toContainText(
+            'Thanks for contacting us!'
+        );
+
+        const entries = await helpers.getEntries(request, formId);
+        expect(entries.map((entry) => entry['2'])).toEqual([`joe+${testId}@pre.test`]);
+    });
+
     test('HP-12: disabling a rule via the UI stops enforcement on a matching submission', async ({
         page,
         request,

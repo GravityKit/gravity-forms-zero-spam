@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later
 msgid ""
 msgstr ""
-"Project-Id-Version: Gravity Forms Zero Spam 1.10.1\n"
+"Project-Id-Version: Gravity Forms Zero Spam 1.10.2\n"
 "Report-Msgid-Bugs-To: https://www.gravitykit.com/support\n"
 "Last-Translator: GravityKit <support@gravitykit.com>\n"
 "Language-Team: GravityKit <support@gravitykit.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-11T11:45:28-04:00\n"
+"POT-Creation-Date: 2026-12-04T08:22:04-05:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
@@ -145,7 +145,7 @@ msgid "Import Rules"
 msgstr ""
 
 #: includes/class-email-rejection-settings.php:365
-msgid "Paste values, one per line or comma-separated. Auto-detected as Domain or Email type."
+msgid "Paste values, one per line or comma-separated. Auto-detected as Domain, Email or Wildcard type."
 msgstr ""
 
 #: includes/class-email-rejection-settings.php:366
@@ -168,97 +168,128 @@ msgstr ""
 msgid "Please enter a valid domain."
 msgstr ""
 
-#. translators: text inside square brackets is replaced with a link and must not be translated.
-#: includes/class-email-rejection-settings.php:372
-msgid "Email Rejection Rules are turned off, so these rules will not run. [link]Turn on Email Rejection Rules[/link] in the Zero Spam settings."
+#: includes/class-email-rejection-settings.php:371
+msgid "Please enter a valid wildcard pattern."
 msgstr ""
 
 #. translators: text inside square brackets is replaced with a link and must not be translated.
 #: includes/class-email-rejection-settings.php:373
+msgid "Email Rejection Rules are turned off, so these rules will not run. [link]Turn on Email Rejection Rules[/link] in the Zero Spam settings."
+msgstr ""
+
+#. translators: text inside square brackets is replaced with a link and must not be translated.
+#: includes/class-email-rejection-settings.php:374
 msgid "No valid rules found to import."
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:374
+#: includes/class-email-rejection-settings.php:375
 msgid "1 rule imported."
 msgstr ""
 
 #. translators: [count] is the number of rules imported. Do not translate text inside square brackets.
-#: includes/class-email-rejection-settings.php:376
+#: includes/class-email-rejection-settings.php:377
 msgid "[count] rules imported."
 msgstr ""
 
 #. translators: [count] is the number of rules imported. Do not translate text inside square brackets.
-#: includes/class-email-rejection-settings.php:377
+#: includes/class-email-rejection-settings.php:378
 msgid "Skipped 1 invalid value."
 msgstr ""
 
 #. translators: [count] is the number of invalid values skipped. Do not translate text inside square brackets.
-#: includes/class-email-rejection-settings.php:379
+#: includes/class-email-rejection-settings.php:380
 msgid "Skipped [count] invalid values."
 msgstr ""
 
 #. translators: [count] is the number of invalid values skipped. Do not translate text inside square brackets.
-#: includes/class-email-rejection-settings.php:380
+#: includes/class-email-rejection-settings.php:381
 msgid "Some rules use the Block action, which requires Gravity Forms 2.9.15+. These rules are inactive until you update."
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:381
+#: includes/class-email-rejection-settings.php:382
 msgid "Upgrading to Gravity Forms 2.9.15 or higher enables the ability to configure rules that block matching form submissions."
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:382
+#: includes/class-email-rejection-settings.php:383
 msgid "Requires Gravity Forms 2.9.15+"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:383
+#: includes/class-email-rejection-settings.php:384
 msgid "e.g., spamdomain.com"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:384
+#: includes/class-email-rejection-settings.php:385
 msgid "Enable rejection rules"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:385
+#: includes/class-email-rejection-settings.php:386
 msgid "Add rules to block, flag, or log submissions based on the email entered in this field. Rules can extend or replace the global rejection rules."
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:386
+#: includes/class-email-rejection-settings.php:387
 msgid "Add rules to block, flag, or log submissions based on the email entered in this field. Rules can extend or replace the "
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:387
+#: includes/class-email-rejection-settings.php:388
 msgid "global rejection rules"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:388
+#: includes/class-email-rejection-settings.php:389
 msgid "."
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:389
+#: includes/class-email-rejection-settings.php:390
 msgid "Rule Mode"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:390
+#: includes/class-email-rejection-settings.php:391
 msgid "Inherit global rules + add field-specific rules"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:391
+#: includes/class-email-rejection-settings.php:392
 msgid "Use only field-specific rules (ignore global)"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:392
+#: includes/class-email-rejection-settings.php:393
 msgid "Field-Specific Rules"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:393
+#: includes/class-email-rejection-settings.php:394
 msgid "Validation Message (optional)"
 msgstr ""
 
-#: includes/class-email-rejection-settings.php:394
+#: includes/class-email-rejection-settings.php:395
 msgid "Leave blank to use the global default message."
 msgstr ""
 
-#: includes/class-email-rejection.php:639
+#. translators: placeholders in [brackets] are replaced and must not be translated.
+#: includes/class-email-rejection.php:642
+msgid "field #[field_id]"
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5".
+#: includes/class-email-rejection.php:650
+msgid "[field] in row [row] of Repeater field #[repeater_id]"
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated.
+#: includes/class-email-rejection.php:721
+msgid "Email Rejection Rules matched [count] more email address in Repeater rows. Only the first [limit] matches in Repeater rows get their own note."
+msgid_plural "Email Rejection Rules matched [count] more email addresses in Repeater rows. Only the first [limit] matches in Repeater rows get their own note."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4".
+#: includes/class-email-rejection.php:783
+msgid "Email Rejection Rule matched: [type] \"[value]\" — entry flagged as spam for email \"[email]\" on [field]."
+msgstr ""
+
+#. translators: placeholders in [brackets] are replaced and must not be translated. [field] is a field such as "field #5" or "field #5 in row 2 of Repeater field #4".
+#: includes/class-email-rejection.php:795
+msgid "Email Rejection Rule matched: [type] \"[value]\" ([action] action) for email \"[email]\" on [field]."
+msgstr ""
+
+#: includes/class-email-rejection.php:848
 msgid "The email address you entered is not allowed. Please use a different email address."
 msgstr ""
 
@@ -492,53 +523,53 @@ msgstr ""
 msgid "Once Monthly"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1075
+#: includes/class-gf-zero-spam-addon.php:1074
 msgid "spam entry"
 msgid_plural "spam entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-gf-zero-spam-addon.php:1162
+#: includes/class-gf-zero-spam-addon.php:1161
 msgid "How long a spam prevention token remains valid after a visitor loads your form. If form submissions are being incorrectly flagged as spam, try increasing this value. (Default: 7 days)"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1166
+#: includes/class-gf-zero-spam-addon.php:1165
 msgid "Expiration length"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1178
+#: includes/class-gf-zero-spam-addon.php:1177
 msgid "Expiration unit"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1186
+#: includes/class-gf-zero-spam-addon.php:1185
 msgid "hours"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1189
+#: includes/class-gf-zero-spam-addon.php:1188
 msgid "days"
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1205
+#: includes/class-gf-zero-spam-addon.php:1204
 msgid "Short expiration times may cause false positives on sites with page caching."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1284
+#: includes/class-gf-zero-spam-addon.php:1283
 msgid "Please enter at least 1 day."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1285
+#: includes/class-gf-zero-spam-addon.php:1284
 msgid "Please enter at least 1 hour."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1291
+#: includes/class-gf-zero-spam-addon.php:1290
 msgid "Please select hours or days."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1296
+#: includes/class-gf-zero-spam-addon.php:1295
 msgid "The maximum expiration is 90 days."
 msgstr ""
 
-#: includes/class-gf-zero-spam-addon.php:1298
+#: includes/class-gf-zero-spam-addon.php:1297
 msgid "The maximum expiration is 2160 hours (90 days)."
 msgstr ""
 
