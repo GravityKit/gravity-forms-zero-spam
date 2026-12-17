@@ -35,7 +35,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Most rule-match notes added to one entry for Email fields in Repeater rows.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @var int
 	 */
@@ -496,7 +496,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Evaluates flag and log rules for the Email fields in a list of fields, including every row of a Repeater.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @param GF_Field[] $fields    The fields to check.
 	 * @param array      $form      The form object.
@@ -584,7 +584,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Returns the email addresses in a posted field value, with the row numbers they were entered in.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @param mixed $value The posted value.
 	 * @param int   $depth How many Repeaters the field is inside.
@@ -630,7 +630,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Describes where a matched email was entered, for the entry note.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @param array $match_info The match info from evaluate_flag_and_log_rules_for_fields().
 	 *
@@ -736,7 +736,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Adds one entry note per rule match, up to a limit for matches in Repeater rows.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @param int     $entry_id       The entry ID.
 	 * @param array[] $matches        Match info from evaluate_flag_and_log_rules_for_fields().
@@ -770,7 +770,7 @@ class GF_Zero_Spam_Email_Rejection {
 	/**
 	 * Returns the entry note text for a rule match.
 	 *
-	 * @since TBD
+	 * @since 1.10.3
 	 *
 	 * @param array $match_info Match info from evaluate_flag_and_log_rules_for_fields().
 	 *
